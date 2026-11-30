@@ -242,7 +242,7 @@ rules:
 - **Do not auto-allow `npm install`, `npm ci`, `pip install`, `terraform init` or `terraform plan`.** They run third-party code (package lifecycle scripts, Terraform providers and `external` data sources). Leave them at the default prompt.
 - **Replaced settings.** Kiro IDE 1.0 replaced Trusted Commands and the Command Denylist with these rules: trusted command prefixes become `allow` rules and denylist entries become `deny` rules (`kiroAgent.trustedCommands` and `kiroAgent.commandDenylist` are no longer used). In the CLI, convert legacy agent `toolsSettings` with `kiro-cli agent migrate` (or `/upgrade-agent`); `autoAllowReadonly` and `denyByDefault` have no equivalent and must be written as explicit rules.
 - **Hardcoded invariants.** Kiro always denies agent writes to `~/.kiro/settings/` and `.kiro/settings/` (so the agent cannot edit its own permission or MCP files), and always asks before writes to `.git/**` and to the agents, hooks, workflows and powers directories under `.kiro` and `~/.kiro`.
-- **Limits.** Shell globs match the command text and can be evaded (for example by quoting or indirection), and all of these rules are enforced by the client, so a local administrator can remove them. On Windows, shell rules are matched case-sensitively while PowerShell is not: `INVOKE-WEBREQUEST` in capitals ran past an admin `deny` rule (measured with Kiro CLI 3.5.0, same runs). There, a shell `deny` is a guardrail, not a boundary: control egress at the network layer (proxy or DNS Firewall allowlist), and keep the case-insensitive PowerShell guard hooks as a backstop for what they cover. Hooks ([`agent-hooks/README.md`](agent-hooks/README.md)), the VDI controls in Part 1, Section 4 and server-side branch protection (Section 13.2) are the further layers. See [`managed-settings/README.md`](managed-settings/README.md#glob-limitations).
+- **Limits.** Shell globs match the command text and can be evaded (for example by quoting or indirection), and all of these rules are enforced by the client, so a local administrator can remove them. On Windows, an all-capitals spelling that the policy does not list ran: `INVOKE-WEBREQUEST` in capitals ran past an admin `deny` rule (measured with Kiro CLI 3.5.0, same runs, first round). How Kiro compares the text was not measured. There, a shell `deny` is a guardrail, not a boundary: control egress at the network layer (proxy or DNS Firewall allowlist), and keep the case-insensitive PowerShell guard hooks as a backstop for what they cover. Hooks ([`agent-hooks/README.md`](agent-hooks/README.md)), the VDI controls in Part 1, Section 4 and server-side branch protection (Section 13.2) are the further layers. See [`managed-settings/README.md`](managed-settings/README.md#glob-limitations).
 
 ### 6.2 Secrets Management
 
@@ -541,7 +541,7 @@ def generate_compliance_report(days=30):
 5. ✅ Kiro access tested
 
 **Training Topics:**
-- Agent autonomy (Supervised vs Autopilot), permission prompts, why user and session settings cannot remove an admin `deny`, and the measured limits (`--trust-all-tools` approves an admin `ask`; Windows shell rules match case-sensitively)
+- Agent autonomy (Supervised vs Autopilot), permission prompts, why user and session settings cannot remove an admin `deny`, and the measured limits (`--trust-all-tools` approves an admin `ask`; on Windows another letter case ran past a shell deny rule)
 - Workspace trust: when to trust a repository and when to leave it untrusted
 - MCP registry and approved MCP servers
 - Secrets management

@@ -1,6 +1,6 @@
 # MDM examples
 
-Small example scripts that are **not** part of the reference deployment. They are not covered by the test suites in
+Small example scripts, and one script fragment, that are **not** part of the reference deployment. They are not covered by the test suites in
 [`../tests/`](../tests/) and are not used by the Intune wrappers in [`../intune/`](../intune/).
 
 ## `Deploy-KiroPolicy-CLM.ps1`
@@ -76,6 +76,24 @@ the script's own log.
 | R2-65 | ConstrainedLanguage | Packaged file with a UTF-8 BOM | Refused, exit 2 |
 | R2-81 | ConstrainedLanguage | First deploy (no policy file on the device) | Exit 0; hash equals the packaged file; first byte `7B`; deny entry present |
 
+**Round 3 (batch 11C2, 2026-11-28; the same lab VM and a lab policy of the same construction, built again in each
+batch with a new self-signed lab certificate; one counted run per row; not a real Intune tenant).** The lab policy was enforced, and ConstrainedLanguage was read by an unsigned one-line script directly
+before and after each row and at the end of the part.
+
+| Test | Case | Measured | Control |
+|------|------|----------|---------|
+| T-APPC-05a | Update (v1 to v2) over the locked file; the script unsigned, called with the call operator from an unsigned job script | Exit 0; hash equals the packaged file; first byte `7B`; deny entry present; the script's log shows ConstrainedLanguage | T-APPC-04a: a script for the same step that uses .NET method calls ended with exit 4 and left v1 in place |
+| T-APPC-06a | Packaged file with a UTF-8 BOM | Refused, exit 2; the deployed file kept its hash | T-APPC-05a |
+
+- **Remedy run in the lab, one run, under a lab policy under which Kiro itself did not start** (recommendation row
+  FIX-06: T-APPC-05a, T-APPC-06a): under the enforced lab policy the unsigned script updated the deployed policy file
+  and refused a packaged file with a BOM. "Remedy run" means that the recommended action itself was run and gave the
+  intended result, in the runs named. Round 3 was produced and reviewed with one AI system; as of 2026-11-28 no person
+  has read its results line by line.
+- **Not run in Round 3:** a first deploy under the enforced policy. It rests on R2-81 (one run).
+- Limits of T-APPC-06a: against its control the packaged file differs in the BOM and in the content, and exit 2 is
+  also the script's code for UTF-16 and for invalid JSON; the reason is in the script's log only.
+
 ### Limits and what was not tested
 
 - **Not run in a real Intune tenant.** Scheduling, status and error codes in the portal, retries and the Intune
@@ -93,19 +111,37 @@ the script's own log.
 
 ## `Install-KiroIde-CheckFirst.ps1`
 
+> **WARNING: example only.** It starts whatever file is at the path you enter, as the account that runs it. It has no
+> check that the file exists or is the vendor's installer:
+> no signature check and no hash check. Do not deploy it unedited. Keep the installer in a folder that only
+> administrators and SYSTEM can write to (who can write to that folder was not tested). Not tested: its exit code when
+> the installer cannot be started; treat exit code 0 as possible in that case.
+
 A small wrapper for the **Kiro IDE installer step**: it looks for a running Kiro before it starts the installer.
 
 1. If a process named `Kiro` exists on the device, it prints
    `Kiro is running (<n> processes); not starting the installer` and ends with **exit code 1618**. The installer is
-   not started. By reading the code, the check finds a process of any user in any session; tested was one case only:
-   Kiro of one standard user in the console session (T-FIX-01a).
+   not started. Tested was one case only: Kiro of one standard user in the console session (T-FIX-01a). Processes
+   of another user or in another session were not tested.
 2. Otherwise it starts the system-wide installer with
    `/VERYSILENT /SP- /SUPPRESSMSGBOXES /NORESTART /MERGETASKS=!runcode /LOG="<log file>"`, waits for it and ends with
    the installer's exit code.
 
 **Why.** In the lab, the installer run while a signed-in user had Kiro open ended with exit code 5 and left a
-reduced install folder, and Kiro's own "currently running" stop did not come (Round 3, tests T-INST-11a, T-INST-12a
-and T-INST-13a in [`../../kiro-docs/mdm-test-evidence.md`](../../kiro-docs/mdm-test-evidence.md#round-3-spec-driven-re-test-windows-11-kiro-ide-1511-2026-11-27)).
+reduced install folder, and the installer's "currently running" stop did not come (Round 3, tests T-INST-11a, T-INST-12a
+and T-INST-13a in [`../../kiro-docs/mdm-test-evidence.md`](../../kiro-docs/mdm-test-evidence.md#round-3-spec-driven-re-test-windows-11-kiro-ide-1511-2026-11-27-and-2026-11-28)).
+They were measured with a Windows restart pending. The upgrade without a pending restart was not run, so the
+requirement behind the upgrade rows (INST-11) has no verdict; INST-13 has none either (owner, session and start
+method were not separated). The lab could have removed the pending restart; treat the result without one as unknown.
+In a re-run on 2026-11-28 the same was measured for Kiro IDE 1.5.11 installed over 1.5.11: exit code 5, and the
+install folder went from 6,432 to 614 files (T-INST-14a; with Kiro not running: exit code 0, T-INST-14b).
+
+**Evidence grade of the recommendation.** "Check for a running Kiro before the installer starts": **remedy run in
+the lab, one run** (recommendation row FIX-01: T-FIX-01a, T-FIX-01b), for the tested text and with the limits below.
+"Stop Kiro before an install or an upgrade" as a whole (row FIX-22): **remedy run in the lab (INST-10), one run**.
+FIX-22 has no verdict: the upgrade with Kiro open and no pending Windows restart was not run (INST-11; not prepared:
+it needs an automatic sign-in after a restart). A Windows restart was pending in the INST-10 run. Kiro was stopped
+by force by the test harness.
 
 ### Package and start
 
@@ -124,20 +160,22 @@ powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File <script 
 
 | Exit code | Meaning |
 |-----------|---------|
-| 1618 | A process named `Kiro` exists. The installer was not started. The value is chosen by this script. Measured once (T-FIX-01a) |
-| 0 | Measured once (T-FIX-01b): the installer file was present, Kiro was stopped, the installer ran and ended with exit code 0. **Not tested:** what the script returns when the installer file is missing or cannot be started; by reading the code only, it may then also end with 0. Do not read 0 as proof of an install: check the version of `Kiro.exe` |
-| other | The exit code of the installer. **Not measured through this script.** With the installer started directly the lab saw 1 when the `/LOG=` folder did not exist (T-INST-03a) and 5 when a user's Kiro was open (T-INST-11a; this script is meant to avoid that case). With the installer started directly and a Kiro that ran as SYSTEM the lab saw 1 (T-INST-08a, T-INST-13b); this script with a Kiro that runs as SYSTEM was not tested, and by reading the code it ends with 1618 before the installer starts |
+| 1618 | A process named `Kiro` exists. The value is chosen by this script. Measured once (T-FIX-01a): exit code 1618, no installer log written, the install folder unchanged (see "What was measured" below) |
+| 0 | Measured once (T-FIX-01b): the installer file was present, Kiro was stopped, the installer ran and ended with exit code 0. **Not tested:** what the script returns when the installer file is missing or cannot be started. Treat the exit code in that case as unknown, and 0 as possible: nothing in the script checks that the installer started before its last statement, `exit $p.ExitCode`, and a command line that ended with `exit $LASTEXITCODE` ended with exit code 0 after the call before it had failed (T-APPC-09c). Do not read 0 as proof of an install: check the version of `Kiro.exe` |
+| other | The exit code of the installer. **Not measured through this script.** With the installer started directly the lab saw 1 when the `/LOG=` folder did not exist (T-INST-03a) and 5 when a user's Kiro was open (T-INST-11a; this script is meant to avoid that case). With the installer started directly and a Kiro that ran as SYSTEM the lab saw 1 (T-INST-08a, T-INST-13b); this script with a Kiro that runs as SYSTEM was not tested: treat the result as unknown |
 
 ### What was measured
 
 Environment for both rows: one Windows 11 Enterprise 26H2 (Evaluation) lab VM, 2026-11-27, Kiro IDE 1.4.236
-installed, the installer is the Kiro IDE 1.5.11 system-wide build, Windows PowerShell 5.1 in FullLanguage mode, the
-lab text (see the differences below) run as SYSTEM from a scheduled task started from the 32-bit `cmd.exe`; **not a
-real Intune tenant**. **One run per row.**
+installed, the installer is the Kiro IDE 1.5.11 system-wide build, Windows PowerShell in FullLanguage mode (the
+version was not read in this batch; the same lab VM read 5.1 in batch 11A-2, T-POL-08a), the lab text (see the
+differences below) run as SYSTEM from a scheduled task started from the 32-bit `cmd.exe`; **not a real Intune
+tenant**. **One run per row. A Windows restart was pending on the device in both rows.** Before T-FIX-01b the test
+harness stopped Kiro by force; Kiro was not closed by a user.
 
 | Test | State | Measured | Control |
 |------|-------|----------|---------|
-| T-FIX-01a | Kiro open in the standard user's console session (17 `Kiro.exe` processes, none owned by SYSTEM) | Exit code 1618. The install folder had 6,401 files before and after. The user's Kiro processes kept running with the same process IDs. No installer log was written (the log folder was listed) | T-FIX-01b |
+| T-FIX-01a | Kiro open in the standard user's console session (17 `Kiro.exe` processes, none owned by SYSTEM) | Exit code 1618. The install folder had 6,401 files before and after. The user's Kiro processes kept running with the same process IDs. The installer log file that the text names did not exist before and after (the log folder was listed). That the installer was not started follows from these three reads; it is not a check of its own | T-FIX-01b |
 | T-FIX-01b | The same device, Kiro stopped | Exit code 0; `Kiro.exe` has version 1.5.11 | T-FIX-01a |
 
 ### Limits and what was not tested
@@ -149,20 +187,100 @@ real Intune tenant**. **One run per row.**
   installer path is a placeholder that you replace by a full path (the tested text held the full path of the lab's
   installer file, in another folder than the script); the log file name inside `/LOG="..."` is another one (the
   tested text held another file name in `C:\Windows\Temp`); and the statements are on separate lines with comment
-  lines between them (the tested text was one line). The five statements, their order and the installer switches
+  lines between them (the tested text was one line). The six statements, their order and the installer switches
   are those of the tested text.
 - **The check and the start of the installer are two steps.** A Kiro that starts between them is not covered. Not
   tested.
-- The script does not check that the installer file exists or that the installer started. The case "installer file
-  not found" (also: the placeholder path not edited) was not tested; by reading the code only, the script may then
-  end with exit code 0. Check the package, and check the version of `C:\Program Files\Kiro\Kiro.exe` after the
-  install with your detection rule.
+- The script does not check that the installer file exists or that the installer started, and it does not check
+  the signature or the hash of the file. The case "installer file not found" (also: the placeholder path not edited)
+  was not tested: treat its exit code in that case as unknown, and exit code 0 as possible (see the exit-code table).
+  Check the package, and check the version of `C:\Program Files\Kiro\Kiro.exe` after the install with your
+  detection rule. Advice, not tested (premise observed in the lab: `Kiro.exe` was present before and after the
+  failed upgrade, T-INST-11a): for an upgrade use a rule on the file version, not on the presence of `Kiro.exe`.
 - It calls methods of a .NET process object. Constrained Language Mode (App Control or AppLocker script enforcement)
   was not tested with this script.
-- By reading the code, it finds a process named `Kiro` of any user. Tested was Kiro of one standard user in the
+- Tested was Kiro of one standard user in the
   console session, none owned by SYSTEM (T-FIX-01a). A Kiro that runs as SYSTEM, and a device where another product
   uses that process name, were not tested.
 - Not tested: a start from 64-bit PowerShell (`Sysnative`), PowerShell 7, other Kiro versions, ARM64, the per-user
   build, and an uninstall.
 - The results are for the text that was run in the lab, not for this file (see the differences above). Test your own
   copy before use and again after any change.
+
+## `Wrapper-InnerStart-TestedTail.ps1`
+
+A **fragment**, not a script to deploy: one line, the inner start of a detection or remediation wrapper with the call
+operator and the tail that was tested in the lab. **The wrappers in [`../intune/`](../intune/) are unchanged**; they
+start the staged script with `-File`.
+
+The line replaces the line that begins with `$argv =` in a **copy** of a wrapper:
+
+```powershell
+$argv = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ("& '$Lockdown' $(($Mode + $Options) -join ' '); if (`$null -eq `$LASTEXITCODE) { exit 1 }; exit `$LASTEXITCODE"))
+```
+
+The inner command line that the fragment builds (the command line of the inner process itself was not captured in
+a test; the wrapper names `powershell.exe` by its full path):
+
+```
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "& '<staged script>' <mode> <options>; if ($null -eq $LASTEXITCODE) { exit 1 }; exit $LASTEXITCODE"
+```
+
+**Why.** Under one enforced lab App Control policy, configured, signed copies of the two detection wrappers with the
+inner `-File` start exited 1 on a correct deploy (T-APPC-08a). Copies with the inner call-operator start and the tail
+`; exit $LASTEXITCODE` reported it as compliant, but they **exited 0 when the staged script could not start**, for the
+cases tested (requirement APPC-09, FAIL = expectation not met): detection "COMPLIANT" for an unknown switch and for a staged file that does
+not parse, and "REMEDIATED ... (0 change(s))" from the remediation wrapper for the unknown switch (T-APPC-09a,
+T-APPC-09b, T-APPC-09d). The line above is the inner start line of the lab copies that T-FIX-05a, T-FIX-05b and
+T-FIX-05c ran.
+
+### What was measured
+
+Environment for all rows: one Windows 11 Enterprise 26H2 (Evaluation) lab VM, 2026-11-28 (batch 11E of Round 3),
+Kiro IDE 1.5.11, Windows PowerShell (the version was not read in this batch; the same lab VM read 5.1 in batch
+11A-2, T-POL-08a). Lab copies of the three wrappers with `$Options` and the expected policy hash set, signed with a
+self-signed lab certificate, run as SYSTEM from a scheduled task started from the 32-bit `cmd.exe`. Each copy was
+started from outside with the call operator:
+`powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "& '<wrapper copy>'; if ($null -eq $LASTEXITCODE) { exit 1 }; exit $LASTEXITCODE"`.
+A copy with this line that is itself started from outside with `-File` was not run. One lab App Control policy enforced; ConstrainedLanguage was read at the start and at the end of the part.
+**Not a real Intune tenant. One run per row.** "Old tail" is `; exit $LASTEXITCODE`; "new tail" is the line above. An
+old-tail copy and its new-tail copy differ in that one line.
+
+| Test | Input | Old tail | New tail |
+|------|-------|----------|----------|
+| T-APPC-09a (FAIL), T-FIX-05a | An unknown switch passed to the staged script. Remediations detection | Exit 0, "COMPLIANT" | Exit 1, "NON-COMPLIANT: lockdown-windows.ps1 -Check exited 1: (no detail)" |
+| T-APPC-09a (FAIL), T-FIX-05a | The same. Win32 detection | Exit 0, "Kiro policy compliant" | Exit 1, no output |
+| T-APPC-09d (FAIL), T-FIX-05a | The same. Remediation wrapper, on a correct deploy | Exit 0, "REMEDIATED ... (0 change(s))" | Exit 1, "FAILED: lockdown-windows.ps1 exited 1: (no detail)" |
+| T-APPC-09b (FAIL), T-FIX-05c | The staged script replaced by a signed file that does not parse. Remediations detection | Exit 0, "COMPLIANT" | Exit 1 |
+| T-APPC-09b (FAIL), T-FIX-05c | The same. Win32 detection | Exit 0, "Kiro policy compliant" | Exit 1, no output |
+| T-FIX-05b | A correct deploy, then the user's hook file deleted. Remediations detection and remediation wrapper | not repeated in this batch (batch 11C2, T-APPC-08a: detection 1, remediation 0, detection 0) | Detection 0; after the delete: detection 1 (the staged script's exit code 3 in the log), remediation 0 with 1 change, detection 0 |
+
+- **A measured result (FIX-05n), for the cases tested; whether it replaces the recommendation FIX-05 is not decided.
+  Lab copies, under a lab policy under which Kiro itself did not start:** the new tail gave exit 1 where the staged script could not start, and passed the exit codes 0 and 3 of the
+  staged script through (added ID FIX-05n, PASS = expectation met).
+- **Premise observed in the lab (APPC-07, APPC-08) for the start form; expectation not met for the recommendation
+  row.** The row "under App Control, start signed scripts with the call operator" (FIX-05) is FAIL through APPC-09.
+  Do not use the old tail. FIX-05n is a measured result, not a PASS of
+  that row.
+
+### Limits and what was not tested
+
+- Lab copies were tested, not this file and not the shipped wrappers. The tail text was read back in the Remediations
+  detection copy only.
+- **Win32 detection wrapper: only the failing side was measured.** A healthy run and a drift run with the new tail
+  were not run. Its log never shows the inner error, and exit 1 with no output would also be the result if that
+  wrapper had not started (the outer start line of the test ends with the same tail).
+- Remediation wrapper: not run with the file that does not parse, and not run with a failing start while a drift was
+  present.
+- One kind of drift (one deleted file). One lab policy, one self-signed certificate, SYSTEM and the 32-bit host only.
+  Not tested: a new-tail copy started from outside with `-File`, no App Control policy, another policy, AppLocker,
+  the standard user, a 64-bit host, PowerShell 7.
+- The values of `$Mode` and `$Options` are joined into PowerShell code. In the lab they were switch names and
+  hexadecimal hashes. A value with a space, a quote, `$` or `;` was not tested.
+- A probe outside the wrappers showed, for the unknown switch only, that `$LASTEXITCODE` was unset after the failed
+  call and that `exit $LASTEXITCODE` then ended the process with 0 (T-APPC-09c).
+- How Microsoft Intune starts a detection or remediation script, and what it shows for these exit codes, was not
+  measured.
+- Test your own copy on your own devices, also with a deliberately wrong switch name, before you use it. Rows and
+  limits: [`../../kiro-docs/mdm-test-evidence.md`](../../kiro-docs/mdm-test-evidence.md#d-app-control-script-enforcement-and-constrained-language-mode-batches-11c2-11c3-and-11e),
+  table D.
