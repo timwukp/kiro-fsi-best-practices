@@ -160,7 +160,7 @@ powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File <script 
 
 | Exit code | Meaning |
 |-----------|---------|
-| 1618 | A process named `Kiro` exists. The value is chosen by this script. Measured once (T-FIX-01a): exit code 1618, no installer log written, the install folder unchanged (see "What was measured" below) |
+| 1618 | A process named `Kiro` exists. The value is chosen by this script. Measured once (T-FIX-01a): exit code 1618, the installer log that the text names not written, 6,401 files in the install folder before and after (see "What was measured" below) |
 | 0 | Measured once (T-FIX-01b): the installer file was present, Kiro was stopped, the installer ran and ended with exit code 0. **Not tested:** what the script returns when the installer file is missing or cannot be started. Treat the exit code in that case as unknown, and 0 as possible: nothing in the script checks that the installer started before its last statement, `exit $p.ExitCode`, and a command line that ended with `exit $LASTEXITCODE` ended with exit code 0 after the call before it had failed (T-APPC-09c). Do not read 0 as proof of an install: check the version of `Kiro.exe` |
 | other | The exit code of the installer. **Not measured through this script.** With the installer started directly the lab saw 1 when the `/LOG=` folder did not exist (T-INST-03a) and 5 when a user's Kiro was open (T-INST-11a; this script is meant to avoid that case). With the installer started directly and a Kiro that ran as SYSTEM the lab saw 1 (T-INST-08a, T-INST-13b); this script with a Kiro that runs as SYSTEM was not tested: treat the result as unknown |
 

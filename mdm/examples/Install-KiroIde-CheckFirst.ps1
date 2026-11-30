@@ -51,8 +51,8 @@
 #     enforcement) was not tested with this script.
 #   - Not tested: a start from 64-bit PowerShell, PowerShell 7, other Kiro versions, ARM64, the per-user build.
 #
-# Exit codes: 1618 = a Kiro process exists (measured once, T-FIX-01a: exit code 1618, no installer log written,
-# the install folder unchanged).
+# Exit codes: 1618 = a Kiro process exists (measured once, T-FIX-01a: exit code 1618, the installer log file that
+# the text names not written, 6,401 files in the install folder before and after).
 # Otherwise the exit code of the installer. Measured through this text: 0 only (T-FIX-01b). Other installer exit
 # codes were measured with the installer started directly, not through this text: 1 when the /LOG= folder did not
 # exist (T-INST-03a), 5 when a user's Kiro was open (T-INST-11a).
