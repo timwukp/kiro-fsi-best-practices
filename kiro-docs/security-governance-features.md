@@ -250,10 +250,11 @@ message counts; console shows user emails; subscription data is CSV-exportable.
   the sign-in portal (`auth_portal_url` / `AuthPortalUrl`, CLI 3.5.0+) falls back
   to the default portal instead.
 - Client-enforced: a user with local administrator rights can circumvent it.
-- On Windows, shell rules are matched case-sensitively while PowerShell is not: a
-  casing the policy does not list runs, with no administrative access (measured
+- On Windows, an all-capitals spelling that the policy does not list ran past a
+  shell `deny` rule, with no administrative access (first round, measured
   with Kiro CLI 3.5.0 on Windows Server 2022 and Windows 11, 2026-11-19 and
-  2026-11-20; [details](../managed-settings/README.md#measured-limits-on-windows-kiro-cli-350-2026-11-20)). Shell `deny` rules
+  2026-11-20; [details](../managed-settings/README.md#measured-limits-on-windows-kiro-cli-350-2026-11-20)).
+  How Kiro compares the text was not measured. Shell `deny` rules
   there are a guardrail, not a boundary; control egress at the network layer.
 - Reference: [`permissions-and-managed-settings.md`](permissions-and-managed-settings.md);
   deployable files: [`../managed-settings/`](../managed-settings/).
@@ -350,8 +351,8 @@ session decisions, and the admin policy (Section 2.6).
   `--trust-all-tools` and nobody was asked; without the flag it was refused.
   Kiro's governance page says an admin `ask` forces a prompt; its permissions page
   says the trust-all options trust every action the rules do not deny, which is
-  what was measured. `/tools trust-all` was not measured. Reported to Kiro on
-  GitHub (kirodotdev/Kiro).
+  what was measured. `/tools trust-all` was not measured. Not yet reported to
+  Kiro as of 2026-11-28; a report is drafted.
 - Kiro hardcoded invariants: the agent can never write `~/.kiro/settings/`,
   `.kiro/settings/` or `~/.kiro/workspace-roots/`, and Kiro always asks before
   it writes `.git/**` or the agents, hooks, workflows and powers directories.
@@ -450,7 +451,7 @@ auditable for approved Tier 2 servers.
 
 | Control | Setting | Rationale |
 |---------|---------|-----------|
-| Admin policy | `managed-settings.json` deployed by MDM/GPO (deny/ask rules + sign-in restriction); `deny` for anything that must never run | Client-enforced baseline; user and session settings cannot weaken a `deny`, but `--trust-all-tools` approves an admin `ask` (Section 4.1). On Windows, shell rules are case-sensitive, so they are a guardrail |
+| Admin policy | `managed-settings.json` deployed by MDM/GPO (deny/ask rules + sign-in restriction); `deny` for anything that must never run | Client-enforced baseline; user and session settings cannot weaken a `deny`, but `--trust-all-tools` approves an admin `ask` (Section 4.1). On Windows another letter case ran past a shell deny rule (first round, Kiro CLI 3.5.0), so the rules are a guardrail |
 | MCP servers | MCP governance on; registry allow-list with exact pinned versions | Tier 1/2/3 enforcement |
 | Models | Approved list; exclude Global-scope, preview and experimental models by default (Section 2.2.1) | Data location: most models use geography-level cross-region inference, Global-scope models may be processed worldwide; preview retention terms |
 | Web tools | Disabled org-wide, or admin `ask`/`deny` on `web_fetch` / `web_search` | Prevent data egress |
