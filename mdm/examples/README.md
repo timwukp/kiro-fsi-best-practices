@@ -88,7 +88,7 @@ before and after each row and at the end of the part.
 - **Remedy run in the lab, one run, under a lab policy under which Kiro itself did not start** (recommendation row
   FIX-06: T-APPC-05a, T-APPC-06a): under the enforced lab policy the unsigned script updated the deployed policy file
   and refused a packaged file with a BOM. "Remedy run" means that the recommended action itself was run and gave the
-  intended result, in the runs named. Round 3 was produced and reviewed with one AI system; as of 2026-11-28 no person
+  intended result, in the runs named. Round 3 was produced and reviewed with one AI system; as of 2026-11-30 no person
   has read its results line by line.
 - **Not run in Round 3:** a first deploy under the enforced policy. It rests on R2-81 (one run).
 - Limits of T-APPC-06a: against its control the packaged file differs in the BOM and in the content, and exit 2 is
@@ -130,18 +130,23 @@ A small wrapper for the **Kiro IDE installer step**: it looks for a running Kiro
 **Why.** In the lab, the installer run while a signed-in user had Kiro open ended with exit code 5 and left a
 reduced install folder, and the installer's "currently running" stop did not come (Round 3, tests T-INST-11a, T-INST-12a
 and T-INST-13a in [`../../kiro-docs/mdm-test-evidence.md`](../../kiro-docs/mdm-test-evidence.md#round-3-spec-driven-re-test-windows-11-kiro-ide-1511-2026-11-27-and-2026-11-28)).
-They were measured with a Windows restart pending. The upgrade without a pending restart was not run, so the
-requirement behind the upgrade rows (INST-11) has no verdict; INST-13 has none either (owner, session and start
-method were not separated). The lab could have removed the pending restart; treat the result without one as unknown.
+They were measured with a Windows restart pending. In a further run on 2026-11-30, exit code 5 and an install folder
+reduced from 6,401 to 596 files were also measured in one run with none of six read signs of a pending Windows
+restart present, with a new local standard user, on Windows build 26300.9974 (earlier runs: 26300.9457)
+(T-INST-11b). No cause is shown: that run differs from the earlier ones in about ten things, not one, so the pending
+restart is not isolated as a factor. The requirement behind the upgrade rows (INST-11) is PASS (expectation met)
+since that run; INST-13 has no verdict (owner, session and start method were not separated).
 In a re-run on 2026-11-28 the same was measured for Kiro IDE 1.5.11 installed over 1.5.11: exit code 5, and the
 install folder went from 6,432 to 614 files (T-INST-14a; with Kiro not running: exit code 0, T-INST-14b).
 
 **Evidence grade of the recommendation.** "Check for a running Kiro before the installer starts": **remedy run in
 the lab, one run** (recommendation row FIX-01: T-FIX-01a, T-FIX-01b), for the tested text and with the limits below.
-"Stop Kiro before an install or an upgrade" as a whole (row FIX-22): **remedy run in the lab (INST-10), one run**.
-FIX-22 has no verdict: the upgrade with Kiro open and no pending Windows restart was not run (INST-11; not prepared:
-it needs an automatic sign-in after a restart). A Windows restart was pending in the INST-10 run. Kiro was stopped
-by force by the test harness.
+"Stop Kiro before an install or an upgrade" as a whole (row FIX-22): **premise observed in the lab (INST-10, INST-14,
+INST-08)**.
+FIX-22: expectation met. A Windows restart was pending in the INST-10 run; the one run with Kiro stopped and none of
+six read signs of a pending Windows restart present was on the folder that a failed upgrade had left. Kiro was stopped
+by force by the test harness. Until the further run on 2026-11-30 the row had no verdict. The row is a
+pattern over runs that differ in several respects, not a cause.
 
 ### Package and start
 
